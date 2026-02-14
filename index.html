@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Bouquet of Roses</title>
+  <style>
+    *,
+    *::after,
+    *::before {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f5e6c8;
+    }
+
+    body.not-loaded * {
+      animation-play-state: paused !important;
+    }
+
+    /* Single scene: image and flowers scale together so they stay in sync on any screen */
+    .scene {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1;
+    }
+
+    .scene-inner {
+      position: relative;
+      display: inline-block;
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    .scene__bg {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+    }
+
+    /* Overlay = same size as image so heart and background always match */
+    .scene-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+      container-type: size;
+      overflow: visible;
+    }
+
+    /* Square heart canvas centered in overlay (keeps heart shape, scales with image) */
+    .heart-box {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: min(100cqw, 100cqh);
+      height: min(100cqw, 100cqh);
+      margin-left: calc(min(100cqw, 100cqh) / -2);
+      margin-top: calc(min(100cqw, 100cqh) / -2);
+      overflow: visible;
+      container-type: size;
+    }
+
+    @supports not (container-type: size) {
+      .heart-box {
+        width: 100vmin;
+        height: 100vmin;
+        margin-left: -50vmin;
+        margin-top: -50vmin;
+      }
+    }
+
+    .flower {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      transform-origin: center center;
+    }
+
+    /* Each rose: bloom in, then spin on own axis; size scales with heart (image) */
+    .flower__leafs {
+      position: relative;
+      width: 14cqw;
+      height: 14cqw;
+      min-width: 14vmin;
+      min-height: 14vmin;
+      margin: 0 auto;
+      transform: scale(var(--rose-scale, 0.6));
+      transform-origin: center center;
+      animation:
+        bloom-rose 0.6s ease-out backwards,
+        rose-spin var(--spin-duration, 10s) linear infinite 0.6s;
+    }
+
+    .flower__leaf {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform-origin: center center;
+      background: linear-gradient(145deg, #e63946 0%, #c41e3a 35%, #9a1a28 70%, #7a1520 100%);
+      box-shadow:
+        inset 3px 3px 8px rgba(255,255,255,0.2),
+        inset -2px -2px 6px rgba(0,0,0,0.25),
+        0 2px 4px rgba(0,0,0,0.15);
+    }
+
+    /* Outer layer – 6 larger petals */
+    .flower__leaf--outer {
+      width: 5.5vmin;
+      height: 7vmin;
+      border-radius: 50% 50% 50% 0;
+      margin-left: -2.75vmin;
+      margin-top: -3.5vmin;
+    }
+    .flower__leaf--outer.petal-1 { transform: rotate(0deg); }
+    .flower__leaf--outer.petal-2 { transform: rotate(60deg); }
+    .flower__leaf--outer.petal-3 { transform: rotate(120deg); }
+    .flower__leaf--outer.petal-4 { transform: rotate(180deg); }
+    .flower__leaf--outer.petal-5 { transform: rotate(240deg); }
+    .flower__leaf--outer.petal-6 { transform: rotate(300deg); }
+
+    /* Middle layer – 5 petals */
+    .flower__leaf--mid {
+      width: 4.2vmin;
+      height: 5.2vmin;
+      border-radius: 50% 50% 48% 0;
+      margin-left: -2.1vmin;
+      margin-top: -2.6vmin;
+      background: linear-gradient(150deg, #d62839 0%, #b22222 40%, #8b1520 100%);
+      box-shadow: inset 2px 3px 6px rgba(255,255,255,0.18), inset -1px -2px 4px rgba(0,0,0,0.3);
+      z-index: 1;
+    }
+    .flower__leaf--mid.petal-1 { transform: rotate(36deg); }
+    .flower__leaf--mid.petal-2 { transform: rotate(108deg); }
+    .flower__leaf--mid.petal-3 { transform: rotate(180deg); }
+    .flower__leaf--mid.petal-4 { transform: rotate(252deg); }
+    .flower__leaf--mid.petal-5 { transform: rotate(324deg); }
+
+    /* Inner layer – 4 smaller petals */
+    .flower__leaf--inner {
+      width: 3vmin;
+      height: 4vmin;
+      border-radius: 50% 50% 45% 0;
+      margin-left: -1.5vmin;
+      margin-top: -2vmin;
+      background: linear-gradient(155deg, #b22222 0%, #8b1520 50%, #5a0a12 100%);
+      box-shadow: inset 1px 2px 5px rgba(255,255,255,0.1), inset -1px -2px 4px rgba(0,0,0,0.4);
+      z-index: 2;
+    }
+    .flower__leaf--inner.petal-1 { transform: rotate(45deg); }
+    .flower__leaf--inner.petal-2 { transform: rotate(135deg); }
+    .flower__leaf--inner.petal-3 { transform: rotate(225deg); }
+    .flower__leaf--inner.petal-4 { transform: rotate(315deg); }
+
+    .flower__center {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 2.6vmin;
+      height: 2.6vmin;
+      margin-left: -1.3vmin;
+      margin-top: -1.3vmin;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #6b1520, #3d0810);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.6);
+      z-index: 3;
+    }
+
+    @keyframes bloom-rose {
+      0% { transform: scale(var(--rose-scale, 0.6)) scale(0); opacity: 0; }
+      100% { transform: scale(var(--rose-scale, 0.6)); opacity: 1; }
+    }
+
+    @keyframes rose-spin {
+      from { transform: scale(var(--rose-scale, 0.6)) rotate(0deg); }
+      to { transform: scale(var(--rose-scale, 0.6)) rotate(360deg); }
+    }
+  </style>
+</head>
+<body class="not-loaded">
+  <div class="scene">
+    <div class="scene-inner">
+      <img class="scene__bg" src="background.png" alt="">
+      <div class="scene-overlay">
+        <div class="heart-box flowers" id="flowers">
+          <!-- Template: cloned by JS to create hundreds of roses -->
+      <div class="flower" id="rose-template">
+        <div class="flower__leafs">
+          <div class="flower__leaf flower__leaf--outer petal-1"></div>
+          <div class="flower__leaf flower__leaf--outer petal-2"></div>
+          <div class="flower__leaf flower__leaf--outer petal-3"></div>
+          <div class="flower__leaf flower__leaf--outer petal-4"></div>
+          <div class="flower__leaf flower__leaf--outer petal-5"></div>
+          <div class="flower__leaf flower__leaf--outer petal-6"></div>
+          <div class="flower__leaf flower__leaf--mid petal-1"></div>
+          <div class="flower__leaf flower__leaf--mid petal-2"></div>
+          <div class="flower__leaf flower__leaf--mid petal-3"></div>
+          <div class="flower__leaf flower__leaf--mid petal-4"></div>
+          <div class="flower__leaf flower__leaf--mid petal-5"></div>
+          <div class="flower__leaf flower__leaf--inner petal-1"></div>
+          <div class="flower__leaf flower__leaf--inner petal-2"></div>
+          <div class="flower__leaf flower__leaf--inner petal-3"></div>
+          <div class="flower__leaf flower__leaf--inner petal-4"></div>
+          <div class="flower__center"></div>
+        </div>
+      </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      var ROSE_COUNT = 500;
+      var container = document.getElementById('flowers');
+      var template = document.getElementById('rose-template');
+      template.removeAttribute('id');
+
+      // Heart shape: outline only + flowers OUTSIDE the heart (no flowers inside)
+      var points = [];
+      var steps = Math.floor(ROSE_COUNT * 0.5);  // 50% along the heart outline
+      for (var i = 0; i < steps; i++) {
+        var t = (i / steps) * 2 * Math.PI;
+        var x = 16 * Math.pow(Math.sin(t), 3);
+        var y = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+        points.push({ x: x, y: y });
+      }
+      // Remaining 50%: outside the heart (scaled-up outline + slight random spread outward)
+      var outsideCount = ROSE_COUNT - steps;
+      for (var j = 0; j < outsideCount; j++) {
+        var u = (j / outsideCount) * 2 * Math.PI;
+        var ox = 16 * Math.pow(Math.sin(u), 3);
+        var oy = 13 * Math.cos(u) - 5 * Math.cos(2*u) - 2 * Math.cos(3*u) - Math.cos(4*u);
+        // Scale outward (1.15 to 1.5) so flowers sit outside the heart
+        var outward = 1.15 + Math.random() * 0.35;
+        points.push({ x: ox * outward, y: oy * outward });
+      }
+
+      // Heart shifted slightly left so both people are visible inside the frame
+      var centerX = 46.5;
+      var centerY = 50;
+      var heartScale = 2.48;
+
+      for (var i = 0; i < points.length; i++) {
+        var rose = template.cloneNode(true);
+        var p = points[i];
+        var left = centerX + (p.x / 18) * heartScale * 18;
+        var top = centerY - (p.y / 18) * heartScale * 18;
+        var roseScale = 0.28 + Math.random() * 0.28;
+        var spinDuration = (6 + Math.random() * 10).toFixed(1);
+        var bloomDelay = (i * 0.002 + Math.random() * 0.3).toFixed(2);
+
+        rose.style.left = left + '%';
+        rose.style.top = top + '%';
+        rose.style.setProperty('--rose-scale', roseScale);
+        rose.style.setProperty('--spin-duration', spinDuration + 's');
+        rose.querySelector('.flower__leafs').style.animationDelay = bloomDelay + 's, ' + (parseFloat(bloomDelay) + 0.6) + 's';
+
+        container.appendChild(rose);
+      }
+      template.remove();
+    })();
+
+    window.onload = function() {
+      setTimeout(function() {
+        document.body.classList.remove('not-loaded');
+      }, 400);
+    };
+  </script>
+</body>
+</html>
